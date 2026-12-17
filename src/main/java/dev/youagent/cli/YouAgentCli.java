@@ -26,6 +26,7 @@ import dev.youagent.search.EmbeddingModels;
 import dev.youagent.search.SearchHit;
 import dev.youagent.search.SqliteCodeIndex;
 import dev.youagent.recovery.DurableSession;
+import dev.youagent.repair.RepairCampaign;
 import dev.youagent.tool.ToolRegistry;
 import dev.youagent.verification.FrozenPlanContract;
 
@@ -68,6 +69,16 @@ public final class YouAgentCli {
             return repl(workspace);
         }
         return switch (args[0]) {
+            case "--repair-eval" -> {
+                if (args.length != 3) throw new IllegalArgumentException("--repair-eval <model.gguf> <new-report.json>");
+                RepairCampaign.evaluate(workspace, workspace.resolve(args[1]), workspace.resolve(args[2]));
+                yield 0;
+            }
+            case "--repair-replay" -> {
+                if (args.length != 2) throw new IllegalArgumentException("--repair-replay <report.json>");
+                System.out.println(RepairCampaign.replay(workspace.resolve(args[1])));
+                yield 0;
+            }
             case "--help", "-h" -> {
                 printHelp();
                 yield 0;
@@ -481,6 +492,8 @@ public final class YouAgentCli {
                   --benchmark            run the 25-task deterministic offline conformance benchmark
                   --verification-demo    reject a false claim and accept independently checked output (offline)
                   --recovery-demo        replay real process crashes and bounded recovery (offline)
+                  --repair-eval <gguf> <json>   run paired Java guard repairs with a local model
+                  --repair-replay <json>        recompile published candidates offline
                   --retrieval-eval       run the labeled code-retrieval evaluation
                   --eval [1..10]         compare ReAct/DAG on the same tasks (credentials required)
                   --once <task>          run and journal one ReAct task; prints resumable session id

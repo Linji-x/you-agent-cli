@@ -54,8 +54,13 @@ public final class ReActAgent {
     }
 
     public AgentResult run(String task) {
+        return runUntil(task, () -> false);
+    }
+
+    /** Optional host stop after a complete tool batch. This does not attest to task success. */
+    public AgentResult runUntil(String task, BooleanSupplier stopAfterBatch) {
         try {
-            return runInternal(task, null);
+            return runInternal(task, null, stopAfterBatch);
         } catch (IOException impossibleWithoutSession) {
             throw new IllegalStateException(impossibleWithoutSession);
         }
@@ -93,6 +98,10 @@ public final class ReActAgent {
     }
 
     private AgentResult runInternal(String task, DurableSession session) throws IOException {
+        return runInternal(task, session, () -> false);
+    }
+
+    private AgentResult runInternal(String task, DurableSession session, BooleanSupplier stopAfterBatch) throws IOException {
         RunState state = new RunState();
         int roundsUsed = 0;
         if (session == null) {
@@ -164,6 +173,12 @@ public final class ReActAgent {
             if (stopped != null) return stopped;
             if (response.finishReason() == LlmResponse.FinishReason.LENGTH) {
                 return terminate(AgentResult.ExitReason.LENGTH_LIMIT, response.content(), round, state, session);
+            }
+            if (cancelled.getAsBoolean()) {
+                return terminate(AgentResult.ExitReason.CANCELLED, "Task cancelled", round, state, session);
+            }
+            if (stopAfterBatch.getAsBoolean()) {
+                return terminate(AgentResult.ExitReason.TOOL_CONDITION, "Tool condition reached", round, state, session);
             }
         }
         return terminate(AgentResult.ExitReason.MAX_ROUNDS,

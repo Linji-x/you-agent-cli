@@ -32,6 +32,7 @@ public record AgentResult(
 
     public enum ExitReason {
         COMPLETED,
+        TOOL_CONDITION,
         MAX_ROUNDS,
         REPEATED_FAILURE,
         EMPTY_RESPONSE,
