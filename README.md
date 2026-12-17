@@ -12,6 +12,8 @@ You Agent CLI 是一个 Java 17 终端代码 Agent：把自然语言任务转换
 
 - ReAct + OpenAI-compatible Function Calling，支持 SSE 工具参数增量合并、递归 Schema 校验和 Observation 回灌。
 - Plan-and-Execute DAG，支持依赖输出传递、失败传播、默认串行和显式受控并行。
+- 冻结任务图与独立验收：模型正常结束保留 `COMPLETED_UNVERIFIED`；外部检查通过才报告 `SUCCEEDED`。
+- 单个 ReAct 任务的持久化日志和有限恢复；未知命令/MCP 副作用明确停止。
 - JavaParser + SQLite 代码索引，并以 `search_code` 等四个工具真实接入 Agent 主链路。
 - 显式长期 Memory、上下文压缩、MCP stdio/Streamable HTTP 动态工具注册。
 - JUnit、25 项 deterministic offline conformance benchmark、人工标注检索评测和真实模型在线评测入口。
@@ -24,7 +26,7 @@ You Agent CLI 是一个 Java 17 终端代码 Agent：把自然语言任务转换
 # Windows：真实离线 Demo，不需要 API Key
 .\run.ps1 --demo
 
-# 编译、JUnit、JaCoCo、打包、Demo、25 项离线一致性评测
+# 编译、JUnit、JaCoCo、打包、冻结验收与跨进程恢复案例、25 项离线一致性评测
 .\run.ps1 --verify
 ```
 
@@ -45,7 +47,7 @@ TOOLS
   list_directory -> SUCCEEDED :
   write_file -> SUCCEEDED : wrote demo-output\Hello.java (78 chars)
   read_file -> SUCCEEDED : public final class Hello { public static String greet() { return "hello"; } }
-RESULT SUCCESS; verified demo-output/Hello.java
+RESULT SUCCESS; independent exact content check of demo-output/Hello.java
 ```
 
 ### 配置真实模型
@@ -63,6 +65,36 @@ YOU_AGENT_MODEL=replace_with_model_name
 ```
 
 `.env` 已被 Git 忽略；程序不会打印 Key，HTTP 错误仅报告状态码。
+
+### 可重跑的可靠性案例
+
+```powershell
+.\run.ps1 --verification-demo
+.\run.ps1 --recovery-demo
+```
+
+前者通过生产 `PlanExecuteAgent → ReActAgent → ToolRegistry → FrozenPlanContract` 路径，证明“模型声称完成但没有产物”会失败，真正写出精确产物才通过。后者在独立 JVM 中真实中断生产 ReAct 执行，使用原任务日志恢复并重新检查产物。这些客户端是确定性夹具，证明运行时控制行为，不提供在线模型成功率。
+
+用真实模型执行调用者提前写好的合同：
+
+```powershell
+.\run.ps1 --plan-contract examples/frozen-plan/greeting.contract.json
+```
+
+合同冻结目标、任务 ID、依赖和每个节点非空的 `file_text_equals` 检查；运行时不再让模型规划或生成验收规则。UTF-8 内容必须精确相等，合同被修改、缺失产物或内容错误都会阻止验收。依赖开始前与全部 worker 停止后会重新检查，避免旧验收掩盖后续破坏。此入口验证声明的文件条件；并不额外承诺整个工作区没有其他修改。
+
+普通 `--once` 的退出码 0 表示循环正常结束，输出会注明 `UNVERIFIED`；普通 `--plan` 的正常节点是 `COMPLETED_UNVERIFIED`。`--plan-contract` 只有全部独立检查通过才返回 0。接收这些命令的脚本须选择对应的语义，不能把模型最终文本当作验收证据。
+
+### 单任务恢复
+
+`--once` 打印 session ID，并在被 Git 忽略的 `.you-agent/sessions/` 中保存原始任务、完整审计记录和工具意图/回执。每条 REPL 输入也是独立任务；它不自动继承上一个输入的对话。
+
+```powershell
+.\run.ps1 --session <id>
+.\run.ps1 --resume <id>
+```
+
+恢复先核对原工作区与日志，再核对模型、工具定义和运行参数；剩余轮数沿用原预算。`write_file` 只有全工作区清单精确匹配写入前或预测写入后时才可重试或重建回执。部分写入/额外漂移返回 `RECOVERY_REQUIRED`；未取得回执的命令或 MCP 调用返回 `OUTCOME_UNKNOWN`，不自动重放。恢复仍不提供回滚、DAG 并发恢复、远程事务或 exactly-once 保证。详细边界见 [可靠执行说明](docs/reliable-execution.md)。
 
 ## 架构
 
@@ -155,7 +187,7 @@ Planner 只返回 JSON 图；Java 在执行前拒绝未知依赖、自依赖和�
 ```text
 Overall objective: ...
 Current node verify: ...
-Direct dependency outputs (trusted execution evidence):
+Direct dependency outputs (unverified model reports; re-check before relying on them):
 - implement: changed src/OrderValidator.java; tests passed
 ```
 
@@ -164,8 +196,9 @@ Direct dependency outputs (trusted execution evidence):
 ```mermaid
 stateDiagram-v2
     [*] --> WAITING
-    WAITING --> RUNNING: dependencies SUCCEEDED
-    RUNNING --> SUCCEEDED: worker completed
+    WAITING --> RUNNING: dependencies finished without failure
+    RUNNING --> COMPLETED_UNVERIFIED: model loop completed without contract
+    RUNNING --> SUCCEEDED: independent frozen checks passed
     RUNNING --> FAILED: worker/tool/error/limit
     WAITING --> BLOCKED: dependency FAILED or BLOCKED
 ```
@@ -253,9 +286,10 @@ load config → create transport → initialize → validate negotiated version
 
 ## 上下文与 Memory
 
-- 当前会话保存 system/user/assistant/tool 消息；跨会话事实只有显式 `--save` 或 `/save` 才写入 JSONL。
+- 每个任务保存 system/user/assistant/tool 消息；跨任务事实只有显式 `--save` 或 `/save` 才写入长期 Memory JSONL。
 - Token 估算覆盖消息内容、Tool Call ID/名称/参数和工具结果。
-- 默认达到预算 80% 时裁剪超长工具输出、保留最近两个 user turn，并摘要更早历史。
+- 默认达到预算 80% 时裁剪超长工具输出、保留最近两个 user turn，并摘要更早历史。单 user 长任务则保留原目标和最近两组完整 assistant/tool 交换，摘要较早工具轮次。
+- 模型上下文压缩不替代恢复日志的完整审计记录；本地估算也不是 provider 收费 Token。
 - 摘要提示和确定性降级摘要都会保留关键工具调用、修改文件、验证结果与失败路径。
 - 长期记忆检索同时使用普通词项和可解释的中文 1–3 字 N-gram；默认只注入最相关的 5 条事实。
 
@@ -263,7 +297,10 @@ load config → create transport → initialize → validate negotiated version
 
 | 场景 | 确定性行为 | 状态/错误 |
 |---|---|---|
-| 模型返回最终文本且无工具 | 完成 | `COMPLETED` |
+| 模型返回最终文本且无工具 | 循环正常结束，任务未验收 | `COMPLETED` / `COMPLETED_UNVERIFIED` |
+| 冻结图的独立检查通过 | 节点验收通过，结束时重新验证 | `SUCCEEDED` |
+| 恢复时出现部分写入/工作区漂移 | 停止，不继续模型或工具 | `RECOVERY_REQUIRED` |
+| 未确认的命令/MCP 副作用 | 停止，不盲目重放 | `OUTCOME_UNKNOWN` |
 | 达到最大轮次 | 停止继续请求 | `MAX_ROUNDS` |
 | 连续三次相同失败 | 熔断 | `REPEATED_FAILURE` |
 | 空内容且无工具 | 立即停止 | `EMPTY_RESPONSE` |
@@ -283,7 +320,7 @@ load config → create transport → initialize → validate negotiated version
 | JUnit + JaCoCo | `mvn clean verify` | 状态机、协议、校验、进程、持久化回归 | 在线模型质量 |
 | deterministic offline conformance benchmark | `--benchmark` | 25 个固定场景的确定性工程一致性 | 模型任务完成率 |
 | 代码检索评测 | `--retrieval-eval` | 人工标注数据上的 Recall@5、MRR@10、延迟 | 大规模语义搜索质量 |
-| 在线 Agent 评测 | `--eval` | 真实模型在临时工作区的完成率、轮次、工具数、耗时、估算 Token | 跨模型永久排名 |
+| 在线 Agent 评测 | `--eval [1..10]` | 相同真实任务的 ReAct/DAG 配对结果、独立验收、耗时、调用数与可用 usage | 跨模型永久排名 |
 
 固定 25 项定义见 [benchmarks/tasks.json](benchmarks/tasks.json)，实际运行报告见 [benchmarks/results/latest.md](benchmarks/results/latest.md)：**25/25 PASS**。
 
@@ -296,9 +333,11 @@ load config → create transport → initialize → validate negotiated version
 
 数据集很小，结果用于证明评测链路可复现，不代表真实大型仓库效果。
 
-在线评测含代码定位、文件修改、命令执行、错误恢复和 Plan 五类任务，使用文件内容、退出码及真实工具事件验证。必须显式配置模型和 Key；仓库当前**不提交在线结果**，因为没有在公开发布环境中执行真实模型调用。不存在随机 PASS、硬编码成功或手工日志。
+在线评测包含六个公开小任务，包括认证边界修复。每个任务同时运行 ReAct 与动态 DAG，使用独立工作区、相同模型调用预算和冻结的产物/Java 编译运行检查；命令任务还要求关联的真实命令轨迹，但事件不替代最终验收。可设置 1–10 次重复，报告标明策略、重复序号、运行环境和每次结果。Provider 没有返回 usage 时显示未知；部分数据报告覆盖范围，不用最终历史长度冒充总费用。详见 [评测协议](docs/evaluation-protocol.md)。
 
-CI 在 Java 17 执行 `clean verify`、Demo、25 项一致性评测、检索评测、密钥扫描和 JaCoCo 上传，并在 Java 21 再验证 Java 17 字节码兼容性。
+必须显式配置模型和 Key；仓库当前**没有公开在线评测结果**。离线注入客户端的回归结果始终标记 `deterministic_test`，不能发布为真实模型成绩。小型固定任务只能用于定位回归，不能据此声称 DAG 提升质量或证明 TypeSafe 值得引入。
+
+CI 在 Java 17 执行 `clean verify`、Demo、冻结验收/恢复案例、25 项一致性评测、检索评测、密钥扫描和 JaCoCo 上传；Java 21 与 Windows Java 17 另外验证恢复兼容性。
 
 ## 常用命令
 
@@ -308,7 +347,7 @@ CI 在 Java 17 执行 `clean verify`、Demo、25 项一致性评测、检索评�
 .\run.ps1 --index
 .\run.ps1 --search "token validation"
 .\run.ps1 --retrieval-eval
-.\run.ps1 --eval
+.\run.ps1 --eval 3
 .\run.ps1 --save "本项目统一使用 Java 17"
 .\run.ps1 --memory
 .\run.ps1 --mcp-status
@@ -336,7 +375,7 @@ CI 在 Java 17 执行 `clean verify`、Demo、25 项一致性评测、检索评�
 - 在线 Agent 质量、费用和稳定性取决于用户选择的模型与 provider。
 - MCP 当前聚焦工具调用；OAuth、sampling、resources/prompts、自动重启和 recovery 尚未实现。
 - DAG 的 `parallelSafe` 与 `exclusiveResources` 依赖计划声明；默认 false 保持保守，但这不是通用事务型文件锁系统。
-- 在线评测仅含五个公开固定任务，不能代表真实软件工程分布。
+- 在线评测仅含六个公开固定任务；真实模型配对结果尚未发布，不能代表真实软件工程分布。
 
 后续计划见 [ROADMAP.md](ROADMAP.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 

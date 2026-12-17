@@ -17,8 +17,17 @@ public record AgentResult(
         history = List.copyOf(history);
     }
 
-    public boolean completed() {
+    /** A normal model-loop stop, not evidence that the requested task succeeded. */
+    public boolean loopCompleted() {
         return exitReason == ExitReason.COMPLETED;
+    }
+
+    /**
+     * @deprecated Use {@link #loopCompleted()}; task acceptance requires a separate verifier.
+     */
+    @Deprecated
+    public boolean completed() {
+        return loopCompleted();
     }
 
     public enum ExitReason {

@@ -40,6 +40,10 @@ try {
     if ($verify) {
         & java -jar 'target\you-agent-cli.jar' --demo
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & java -jar 'target\you-agent-cli.jar' --verification-demo
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & java -jar 'target\you-agent-cli.jar' --recovery-demo
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & java -jar 'target\you-agent-cli.jar' --benchmark
     }
     else {

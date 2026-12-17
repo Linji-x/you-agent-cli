@@ -11,6 +11,13 @@ public record ExecutionReport(Map<String, TaskStatus> statuses, Map<String, Stri
     }
 
     public boolean succeeded() {
-        return statuses.values().stream().allMatch(status -> status == TaskStatus.SUCCEEDED);
+        return !statuses.isEmpty()
+                && statuses.values().stream().allMatch(status -> status == TaskStatus.SUCCEEDED);
+    }
+
+    /** Execution finished without failure; unchecked model stops remain explicitly unverified. */
+    public boolean completed() {
+        return !statuses.isEmpty() && statuses.values().stream().allMatch(status ->
+                status == TaskStatus.SUCCEEDED || status == TaskStatus.COMPLETED_UNVERIFIED);
     }
 }

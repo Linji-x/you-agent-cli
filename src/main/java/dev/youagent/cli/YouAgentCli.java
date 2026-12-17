@@ -8,22 +8,26 @@ import dev.youagent.benchmark.BenchmarkRunner;
 import dev.youagent.config.AppConfig;
 import dev.youagent.config.EmbeddingConfig;
 import dev.youagent.demo.DemoRunner;
+import dev.youagent.demo.VerificationDemoRunner;
+import dev.youagent.demo.RecoveryDemoRunner;
 import dev.youagent.eval.OnlineAgentEvalRunner;
 import dev.youagent.eval.OnlineEvaluationReport;
 import dev.youagent.eval.RetrievalEvaluationReport;
 import dev.youagent.eval.RetrievalEvaluationRunner;
 import dev.youagent.llm.OpenAiCompatibleClient;
 import dev.youagent.memory.ContextCompactor;
-import dev.youagent.memory.LlmContextSummarizer;
 import dev.youagent.memory.LongTermMemory;
 import dev.youagent.memory.MemoryFact;
 import dev.youagent.mcp.McpManager;
+import dev.youagent.mcp.McpConfigLoader;
 import dev.youagent.plan.PlanExecuteAgent;
 import dev.youagent.plan.PlanRunResult;
 import dev.youagent.search.EmbeddingModels;
 import dev.youagent.search.SearchHit;
 import dev.youagent.search.SqliteCodeIndex;
+import dev.youagent.recovery.DurableSession;
 import dev.youagent.tool.ToolRegistry;
+import dev.youagent.verification.FrozenPlanContract;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -32,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 public final class YouAgentCli {
     private static final String SYSTEM_PROMPT = """
@@ -72,10 +77,21 @@ public final class YouAgentCli {
                 yield 0;
             }
             case "--benchmark" -> runBenchmark(workspace);
+            case "--verification-demo" -> {
+                System.out.print(new VerificationDemoRunner().run());
+                yield 0;
+            }
+            case "--recovery-demo" -> {
+                System.out.print(new RecoveryDemoRunner().run());
+                yield 0;
+            }
             case "--retrieval-eval" -> runRetrievalEvaluation(workspace);
-            case "--eval" -> runOnlineEvaluation(workspace);
+            case "--eval" -> runOnlineEvaluation(workspace, args);
             case "--once" -> runOnce(workspace, joinTail(args));
             case "--plan" -> runPlan(workspace, joinTail(args));
+            case "--plan-contract" -> runFrozenPlan(workspace, args);
+            case "--session" -> inspectSession(workspace, args);
+            case "--resume" -> resumeSession(workspace, args);
             case "--index" -> rebuildIndex(workspace);
             case "--search" -> search(workspace, joinTail(args));
             case "--save" -> saveMemory(workspace, joinTail(args));
@@ -93,6 +109,7 @@ public final class YouAgentCli {
         AppConfig config = AppConfig.load(workspace);
         System.out.println("You Agent CLI 0.2.0-SNAPSHOT | Java 17 | workspace=" + workspace.toAbsolutePath().normalize());
         System.out.println("Type /help or /exit.");
+        System.out.println("Each input starts a separate task; use --resume <id> to continue an interrupted task.");
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         while (true) {
             System.out.print("you> ");
@@ -157,6 +174,14 @@ public final class YouAgentCli {
             result = new PlanExecuteAgent(new OpenAiCompatibleClient(config), tools,
                     config.maxRounds(), config.planMaxParallelism()).run(task);
         }
+        printPlan(result);
+        System.out.println(result.report().completed()
+                ? "PLAN_COMPLETED_UNVERIFIED: no caller-owned acceptance contract"
+                : "PLAN_FAILED: execution failed or dependencies were blocked");
+        return result.report().completed() ? 0 : 1;
+    }
+
+    private static void printPlan(PlanRunResult result) {
         System.out.println("PLAN");
         result.tasks().forEach(planTask -> System.out.println("  " + planTask.id() + " <- "
                 + planTask.dependsOn() + " : " + planTask.description()));
@@ -164,7 +189,33 @@ public final class YouAgentCli {
         result.tasks().forEach(planTask -> System.out.println("  " + planTask.id() + " -> "
                 + result.report().statuses().get(planTask.id()) + " : "
                 + oneLine(result.report().outputs().getOrDefault(planTask.id(), "blocked"))));
-        return result.report().succeeded() ? 0 : 1;
+    }
+
+    private static int runFrozenPlan(Path workspace, String[] args) throws Exception {
+        if (args.length != 2) {
+            System.err.println("--plan-contract requires one JSON contract path");
+            return 2;
+        }
+        // Validate caller-owned input before starting a provider or external MCP servers.
+        Path path = workspace.resolve(args[1]).normalize();
+        FrozenPlanContract contract = FrozenPlanContract.load(path, workspace);
+        AppConfig config = AppConfig.load(workspace);
+        if (!config.hasProviderCredentials()) {
+            System.err.println("Provider is not configured. Copy .env.example to .env.");
+            return 2;
+        }
+        PlanRunResult result;
+        try (ToolRegistry tools = tools(config, workspace);
+             McpManager mcp = new McpManager(workspace, tools)) {
+            mcp.start();
+            result = new PlanExecuteAgent(new OpenAiCompatibleClient(config), tools,
+                    config.maxRounds(), config.planMaxParallelism()).runFrozen(contract.objective(), contract);
+        }
+        printPlan(result);
+        boolean accepted = result.report().succeeded();
+        System.out.println(accepted ? "ACCEPTED: current workspace satisfies frozen checks"
+                : "NOT_ACCEPTED: frozen checks or execution failed");
+        return accepted ? 0 : 1;
     }
 
     private static int runBenchmark(Path workspace) throws Exception {
@@ -186,14 +237,31 @@ public final class YouAgentCli {
         return 0;
     }
 
-    private static int runOnlineEvaluation(Path workspace) throws Exception {
+    private static int runOnlineEvaluation(Path workspace, String[] args) throws Exception {
+        int repetitions = 1;
+        if (args.length > 2) {
+            System.err.println("--eval accepts an optional repetition count (1..10)");
+            return 2;
+        }
+        if (args.length == 2) {
+            try {
+                repetitions = Integer.parseInt(args[1]);
+            } catch (NumberFormatException invalid) {
+                System.err.println("--eval repetition count must be an integer (1..10)");
+                return 2;
+            }
+            if (repetitions < 1 || repetitions > 10) {
+                System.err.println("--eval repetition count must be 1..10");
+                return 2;
+            }
+        }
         AppConfig config = AppConfig.load(workspace);
         if (!config.hasProviderCredentials()) {
             System.err.println("--eval requires explicit YOU_AGENT_API_KEY, YOU_AGENT_BASE_URL, and YOU_AGENT_MODEL");
             return 2;
         }
         OnlineEvaluationReport report = new OnlineAgentEvalRunner().run(
-                workspace.toAbsolutePath().normalize(), config);
+                workspace.toAbsolutePath().normalize(), config, repetitions);
         System.out.printf("Online evaluation: %d/%d passed (%.1f%%)%n", report.passed(), report.total(),
                 report.completionRate() * 100);
         System.out.println("Report: eval/results/online-latest.md");
@@ -203,22 +271,101 @@ public final class YouAgentCli {
     private static int runAgent(AppConfig config, Path workspace, String task) throws Exception {
         OpenAiCompatibleClient client = new OpenAiCompatibleClient(config);
         ContextCompactor compactor = new ContextCompactor(config.contextBudgetTokens(),
-                config.compressionTriggerPercent(), 2, 8_000, new LlmContextSummarizer(client));
+                config.compressionTriggerPercent(), 2, 8_000, ContextCompactor::deterministicSummary);
+        Map<String, String> boundParameters = runParameters(config, workspace);
         AgentResult result;
         try (ToolRegistry tools = tools(config, workspace);
              McpManager mcp = new McpManager(workspace, tools)) {
             mcp.start();
+            if (!boundParameters.equals(runParameters(config, workspace))) {
+                throw new IOException("Runtime/MCP configuration changed during initialization");
+            }
+            String effectivePrompt = SYSTEM_PROMPT + relevantMemory(config, workspace, task);
             ReActAgent agent = new ReActAgent(client, tools, config.maxRounds(),
-                    SYSTEM_PROMPT + relevantMemory(config, workspace, task), () -> false, compactor);
-            result = agent.run(task);
+                    effectivePrompt, () -> false, compactor);
+            try (DurableSession session = DurableSession.create(workspace, task,
+                    effectivePrompt, config.maxRounds(),
+                    tools.definitions(), boundParameters)) {
+                System.out.println("SESSION " + session.id());
+                result = agent.run(task, session);
+            }
         }
+        printAgentResult(result);
+        return result.loopCompleted() ? 0 : 1;
+    }
+
+    private static void printAgentResult(AgentResult result) {
         for (AgentEvent event : result.events()) {
             if (event.type() == AgentEvent.Type.TOOL_CALL || event.type() == AgentEvent.Type.TOOL_RESULT) {
                 System.out.printf("[%s] %s %s%n", event.type(), event.name(), oneLine(event.detail()));
             }
         }
         System.out.println(result.answer());
-        return result.completed() ? 0 : 1;
+        System.out.println("LOOP " + result.exitReason() + "; task acceptance is UNVERIFIED");
+    }
+
+    private static int inspectSession(Path workspace, String[] args) throws Exception {
+        if (args.length != 2) {
+            System.err.println("--session requires one session id");
+            return 2;
+        }
+        try (DurableSession session = DurableSession.open(workspace, args[1])) {
+            System.out.println("SESSION " + session.id() + " " + session.status());
+        }
+        return 0;
+    }
+
+    private static int resumeSession(Path workspace, String[] args) throws Exception {
+        if (args.length != 2) {
+            System.err.println("--resume requires one session id");
+            return 2;
+        }
+        try (DurableSession session = DurableSession.open(workspace, args[1])) {
+            // Reconcile disk effects before any provider call or MCP initialization.
+            session.prepareResume();
+            AgentResult recorded = session.terminalResult();
+            if (recorded != null) {
+                System.out.println("Recorded terminal loop result; no model or tool was re-executed.");
+                printAgentResult(recorded);
+                return recorded.loopCompleted() ? 0 : 1;
+            }
+            AppConfig config = AppConfig.load(workspace);
+            session.requireRunParameters(runParameters(config, workspace));
+            if (!config.hasProviderCredentials()) {
+                System.err.println("Provider is not configured. Copy .env.example to .env.");
+                return 2;
+            }
+            try (ToolRegistry tools = tools(config, workspace);
+                 McpManager mcp = new McpManager(workspace, tools)) {
+                mcp.start();
+                session.requireRunParameters(runParameters(config, workspace));
+                ContextCompactor compactor = new ContextCompactor(config.contextBudgetTokens(),
+                        config.compressionTriggerPercent(), 2, 8_000, ContextCompactor::deterministicSummary);
+                AgentResult result = new ReActAgent(new OpenAiCompatibleClient(config), tools,
+                        session.maxRounds(), session.systemPrompt(), () -> false, compactor).resume(session);
+                printAgentResult(result);
+                return result.loopCompleted() ? 0 : 1;
+            }
+        }
+    }
+
+    private static Map<String, String> runParameters(AppConfig config, Path workspace) throws IOException {
+        return Map.of("endpointFingerprint", endpointFingerprint(config.baseUri().toString()), "model", config.model(),
+                "maxRounds", Integer.toString(config.maxRounds()),
+                "commandTimeout", config.commandTimeout().toString(),
+                "contextBudgetTokens", Integer.toString(config.contextBudgetTokens()),
+                "compressionTriggerPercent", Integer.toString(config.compressionTriggerPercent()),
+                "mcpConfigFingerprint", new McpConfigLoader().fingerprint(workspace.resolve(".you-agent/mcp.json")),
+                "compaction", "deterministic-v1");
+    }
+
+    private static String endpointFingerprint(String endpoint) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(endpoint.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private static int mcpStatus(Path workspace) throws Exception {
@@ -332,10 +479,15 @@ public final class YouAgentCli {
                 Commands:
                   --demo                 offline input -> plan -> tools -> result demo
                   --benchmark            run the 25-task deterministic offline conformance benchmark
+                  --verification-demo    reject a false claim and accept independently checked output (offline)
+                  --recovery-demo        replay real process crashes and bounded recovery (offline)
                   --retrieval-eval       run the labeled code-retrieval evaluation
-                  --eval                 run real model-backed agent tasks (credentials required)
-                  --once <task>          run one ReAct task with configured provider
-                  --plan <task>          generate a DAG and execute its nodes with ReAct
+                  --eval [1..10]         compare ReAct/DAG on the same tasks (credentials required)
+                  --once <task>          run and journal one ReAct task; prints resumable session id
+                  --session <id>         inspect durable task status without a model call
+                  --resume <id>          resume a bounded local task after disk preflight
+                  --plan <task>          execute a model-generated DAG; completion remains unverified
+                  --plan-contract <json> execute a caller-frozen DAG with independent artifact checks
                   --index                rebuild the local Java AST/SQLite index
                   --search <query>       query the hybrid code index
                   --save <fact>          explicitly persist a project-scoped fact

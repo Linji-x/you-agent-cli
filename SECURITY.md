@@ -28,3 +28,13 @@ least-privileged tokens.
 The command tool starts processes in the workspace and does not invoke a shell string. This
 does not prevent those processes from reading other files or using the network when the OS
 account permits it. Use a container or VM when executing untrusted tasks.
+
+Durable sessions are local, unencrypted task records under the ignored `.you-agent/` directory.
+They can contain prompts, source text, and tool outputs; protect and inspect them before sharing.
+API keys are not part of the explicit runtime binding. Restoring a receipt does not grant permission
+to execute a new command, and a missing command/MCP receipt stops with `OUTCOME_UNKNOWN`.
+Recovery excludes runtime directories and is not a rollback or distributed transaction system.
+
+Frozen artifact checks and the evaluation Java harnesses are correctness checks for cooperative
+fixtures, not hostile-code sandboxes. Model text, tool output, compressed summaries, usage data,
+and historical acceptance receipts cannot independently authorize work or prove current task success.

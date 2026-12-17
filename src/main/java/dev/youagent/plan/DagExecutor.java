@@ -147,10 +147,12 @@ public final class DagExecutor {
     private static void finish(ExecutionPlan plan, PlanTask task, TaskOutcome outcome,
                                Map<String, String> outputs) {
         outputs.put(task.id(), outcome.output());
-        if (outcome.success()) {
-            plan.markSucceeded(task.id());
-        } else {
-            plan.markFailed(task.id());
+        switch (outcome.status()) {
+            case SUCCEEDED -> plan.markSucceeded(task.id());
+            case COMPLETED_UNVERIFIED -> plan.markCompletedUnverified(task.id());
+            case FAILED -> plan.markFailed(task.id());
+            case BLOCKED -> plan.markBlocked(task.id());
+            default -> throw new IllegalArgumentException("nonterminal task outcome");
         }
     }
 

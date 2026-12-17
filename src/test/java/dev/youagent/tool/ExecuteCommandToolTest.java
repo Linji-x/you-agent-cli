@@ -33,7 +33,7 @@ class ExecuteCommandToolTest {
     void timeoutTerminatesParentAndDescendantProcesses(@TempDir Path workspace) throws Exception {
         Path pidFile = workspace.resolve("child.pid");
         ToolExecution result;
-        try (ToolRegistry tools = ToolRegistry.standard(workspace, Duration.ofMillis(800))) {
+        try (ToolRegistry tools = ToolRegistry.standard(workspace, Duration.ofSeconds(2))) {
             List<String> command = new ArrayList<>(javaCommand(SpawningParent.class));
             command.add(pidFile.toString());
             result = tools.execute(commandCall(command));
@@ -47,6 +47,35 @@ class ExecuteCommandToolTest {
             assertTrue(waitUntilDead(childPid, Duration.ofSeconds(3)), "descendant process remained alive");
         } finally {
             ProcessHandle.of(childPid).filter(ProcessHandle::isAlive).ifPresent(ProcessHandle::destroyForcibly);
+        }
+    }
+
+    @Test
+    void interruptionDoesNotAbandonTheChild(@TempDir Path workspace) throws Exception {
+        Path pidFile = workspace.resolve("child.pid");
+        try (ToolRegistry tools = ToolRegistry.standard(workspace, Duration.ofSeconds(60))) {
+            List<String> command = new ArrayList<>(javaCommand(SpawningParent.class));
+            command.add(pidFile.toString());
+            var result = new java.util.concurrent.atomic.AtomicReference<ToolExecution>();
+            Thread worker = new Thread(() -> result.set(tools.execute(commandCall(command))));
+            worker.start();
+            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            try {
+                while ((!Files.exists(pidFile) || Files.size(pidFile) == 0) && System.nanoTime() < deadline) {
+                    Thread.sleep(20);
+                }
+            } finally {
+                worker.interrupt();
+                worker.join(5_000);
+            }
+            assertFalse(worker.isAlive());
+            long pid = Long.parseLong(Files.readString(pidFile).strip());
+            try {
+                assertEquals("CANCELLED", result.get().errorCode());
+                assertTrue(waitUntilDead(pid, Duration.ofSeconds(3)));
+            } finally {
+                ProcessHandle.of(pid).filter(ProcessHandle::isAlive).ifPresent(ProcessHandle::destroyForcibly);
+            }
         }
     }
 

@@ -94,6 +94,18 @@ class ReActAgentTest {
         assertEquals(6, result.rounds());
     }
 
+    @Test
+    void lengthFinishDrainsCompleteToolsThenStopsWithoutAnotherModelRequest(@TempDir Path workspace) {
+        ToolCall write = new ToolCall("write", "write_file", mapper.createObjectNode().put("path", "length.txt").put("content", "written"));
+        ReActAgent agent = new ReActAgent(new QueueClient(
+                new LlmResponse("truncated", List.of(write), LlmResponse.FinishReason.LENGTH)),
+                ToolRegistry.standard(workspace, Duration.ofSeconds(2)), 5, "test");
+        AgentResult result = agent.run("write");
+        assertEquals(AgentResult.ExitReason.LENGTH_LIMIT, result.exitReason());
+        assertEquals(1, result.rounds());
+        assertTrue(result.history().stream().anyMatch(message -> "write".equals(message.toolCallId())));
+    }
+
     private static final class QueueClient implements LlmClient {
         private final Queue<LlmResponse> responses;
 

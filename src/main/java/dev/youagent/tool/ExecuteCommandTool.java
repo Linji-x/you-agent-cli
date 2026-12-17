@@ -36,15 +36,24 @@ final class ExecuteCommandTool implements Tool {
         if (DENIED_EXECUTABLES.stream().anyMatch(executable::endsWith)) {
             throw new SecurityException("executable is denied by policy");
         }
-        Process process = new ProcessBuilder(command)
+        ProcessBuilder builder = new ProcessBuilder(command)
                 .directory(context.workspace().toFile())
-                .redirectErrorStream(true)
-                .start();
+                .redirectErrorStream(true);
+        dev.youagent.process.ChildEnvironment.restrict(builder.environment());
+        Process process = builder.start();
+        process.getOutputStream().close();
         BoundedOutput output = new BoundedOutput(MAX_OUTPUT_BYTES);
         Thread reader = new Thread(() -> drain(process, output), "you-agent-command-output");
         reader.setDaemon(true);
         reader.start();
-        boolean finished = process.waitFor(context.commandTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        boolean finished;
+        try {
+            finished = process.waitFor(context.commandTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException cancelled) {
+            terminateTree(process);
+            Thread.currentThread().interrupt();
+            return ToolExecution.failure("CANCELLED", "command interrupted");
+        }
         if (!finished) {
             terminateTree(process);
             reader.join(2_000);

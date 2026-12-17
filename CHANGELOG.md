@@ -4,9 +4,17 @@ All notable changes are documented here. The project follows semantic versioning
 
 ## [Unreleased]
 
-## [0.2.0] — 2026-08-22
+The v0.2 integration is unreleased; `v0.1.0` is the latest published tag.
 
-### Added
+### Reliability corrections
+
+- Separate normal model-loop completion from independently accepted tasks. Dynamic DAG nodes remain `COMPLETED_UNVERIFIED`; caller-frozen graphs require exact artifact checks, dependency preflight and final revalidation.
+- Add durable single-ReAct-task sessions, bounded disk-effect reconciliation, explicit `RECOVERY_REQUIRED` / `OUTCOME_UNKNOWN`, and real child-process crash replays.
+- Replace substring/tool-event online grading with exact artifacts, frozen Java compile/run checks, workspace manifests, paired ReAct/DAG attempts, shared call budgets, and explicit live/mock provenance.
+- Report provider usage across all calls with per-field coverage; missing usage remains unknown. Compact old tool rounds in single-user tasks without promoting summaries to system instructions.
+- Reject dangling symbolic-link write escapes and retain the main-branch Jackson 2.18.11 security update.
+
+### Added in the v0.2 integration
 
 - MCP server configuration, environment placeholders, lifecycle manager, status command, and end-to-end registration tests.
 - Agent tools for code indexing, hybrid search, symbol lookup, and relation lookup.
@@ -35,6 +43,5 @@ All notable changes are documented here. The project follows semantic versioning
 
 - Initial independently designed Java 17 implementation with ReAct, basic DAG execution, explicit Memory, Java code indexing, MCP protocol primitives, offline Demo, 25 fixed experiments, CI, and MIT licensing.
 
-[Unreleased]: https://github.com/Linji-x/you-agent-cli/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Linji-x/you-agent-cli/compare/v0.1.0...v0.2.0
+[Unreleased]: https://github.com/Linji-x/you-agent-cli/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Linji-x/you-agent-cli/releases/tag/v0.1.0

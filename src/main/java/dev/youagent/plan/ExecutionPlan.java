@@ -38,9 +38,10 @@ public final class ExecutionPlan {
             if (statuses.get(task.id()) != TaskStatus.WAITING) {
                 continue;
             }
-            boolean dependenciesSucceeded = task.dependsOn().stream()
-                    .allMatch(dependency -> statuses.get(dependency) == TaskStatus.SUCCEEDED);
-            if (dependenciesSucceeded) {
+            boolean dependenciesCompleted = task.dependsOn().stream()
+                    .allMatch(dependency -> statuses.get(dependency) == TaskStatus.SUCCEEDED
+                            || statuses.get(dependency) == TaskStatus.COMPLETED_UNVERIFIED);
+            if (dependenciesCompleted) {
                 ready.add(task);
             }
         }
@@ -55,8 +56,17 @@ public final class ExecutionPlan {
         transition(id, TaskStatus.RUNNING, TaskStatus.SUCCEEDED);
     }
 
+    public synchronized void markCompletedUnverified(String id) {
+        transition(id, TaskStatus.RUNNING, TaskStatus.COMPLETED_UNVERIFIED);
+    }
+
     public synchronized void markFailed(String id) {
         transition(id, TaskStatus.RUNNING, TaskStatus.FAILED);
+        propagateBlocked();
+    }
+
+    public synchronized void markBlocked(String id) {
+        transition(id, TaskStatus.RUNNING, TaskStatus.BLOCKED);
         propagateBlocked();
     }
 

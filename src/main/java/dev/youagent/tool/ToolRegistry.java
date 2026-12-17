@@ -88,16 +88,11 @@ public final class ToolRegistry implements AutoCloseable {
     }
 
     public ToolExecution execute(ToolCall call) {
+        ToolExecution rejected = preflight(call);
+        if (rejected != null) return rejected;
         Tool tool;
         synchronized (this) {
             tool = tools.get(call.name());
-        }
-        if (tool == null) {
-            return ToolExecution.failure("UNKNOWN_TOOL", "Unknown tool: " + call.name());
-        }
-        String validation = validate(call.arguments(), tool.inputSchema());
-        if (validation != null) {
-            return ToolExecution.failure("INVALID_ARGUMENTS", validation);
         }
         try {
             return tool.execute(call.arguments(), context);
@@ -109,6 +104,15 @@ public final class ToolRegistry implements AutoCloseable {
             String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
             return ToolExecution.failure("TOOL_FAILED", message);
         }
+    }
+
+    /** Return a proven pre-dispatch rejection, or null when a tool may execute. */
+    public ToolExecution preflight(ToolCall call) {
+        Tool tool;
+        synchronized (this) { tool = tools.get(call.name()); }
+        if (tool == null) return ToolExecution.failure("UNKNOWN_TOOL", "Unknown tool: " + call.name());
+        String validation = validate(call.arguments(), tool.inputSchema());
+        return validation == null ? null : ToolExecution.failure("INVALID_ARGUMENTS", validation);
     }
 
     private String validate(JsonNode arguments, ObjectNode schema) {

@@ -15,12 +15,19 @@ public final class StreamingToolCallAccumulator {
     private final StringBuilder content = new StringBuilder();
     private final Map<Integer, PartialCall> calls = new LinkedHashMap<>();
     private LlmResponse.FinishReason finishReason = LlmResponse.FinishReason.UNKNOWN;
+    private TokenUsage usage;
 
     public StreamingToolCallAccumulator(ObjectMapper mapper) {
         this.mapper = mapper;
     }
 
     public void accept(JsonNode chunk) {
+        // Some providers send usage in a final chunk with choices: []. Parse it before returning.
+        JsonNode counts = chunk.path("usage");
+        if (counts.isObject()) {
+            usage = new TokenUsage(count(counts, "prompt_tokens"), count(counts, "completion_tokens"),
+                    count(counts, "total_tokens"));
+        }
         JsonNode choice = chunk.path("choices").path(0);
         if (choice.isMissingNode()) {
             return;
@@ -52,7 +59,13 @@ public final class StreamingToolCallAccumulator {
         calls.entrySet().stream()
                 .sorted(Comparator.comparingInt(Map.Entry::getKey))
                 .forEach(entry -> completed.add(toToolCall(entry.getValue(), entry.getKey())));
-        return new LlmResponse(content.toString(), completed, finishReason);
+        return new LlmResponse(content.toString(), completed, finishReason, usage);
+    }
+
+    private static Long count(JsonNode counts, String name) {
+        JsonNode value = counts.path(name);
+        return value.isIntegralNumber() && value.canConvertToLong() && value.longValue() >= 0
+                ? value.longValue() : null;
     }
 
     private ToolCall toToolCall(PartialCall partial, int index) {

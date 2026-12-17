@@ -18,7 +18,8 @@ Roadmap items describe intended work, not shipped behavior. The README and tests
 
 - [ ] Optional container/VM execution backend with network and filesystem policies.
 - [ ] Human approval policies for destructive file changes, commands, and external MCP tools.
-- [ ] Durable turn snapshots and explicit rollback.
+- [x] Durable single-ReAct-task snapshots and conservative write reconciliation, with process-crash replay.
+- [ ] Explicit rollback, DAG recovery, remote reconciliation, and migration of persisted sessions across runtime versions.
 
 ### MCP
 
@@ -35,5 +36,7 @@ Roadmap items describe intended work, not shipped behavior. The README and tests
 ### Evaluation and UX
 
 - [ ] Expand the online suite across multiple providers and publish only real, reproducible runs.
-- [ ] Cost/usage accounting from provider usage fields in addition to local estimates.
+- [x] Provider usage accounting across planner/worker calls, with explicit missing-count coverage.
+- [ ] Provider-specific price conversion and published repeated live-model results.
+- [ ] Consider TypeSafe routing/ranking only after a measured bottleneck and held-out comparison justify it.
 - [ ] Rich terminal rendering while preserving a plain, scriptable mode.

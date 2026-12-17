@@ -51,6 +51,29 @@ public final class McpConfigLoader {
         return List.copyOf(configs);
     }
 
+    /** Hash the resolved transport configuration; no endpoint, environment, or header value is persisted. */
+    public String fingerprint(Path file) throws IOException {
+        List<Map<String, Object>> canonical = new ArrayList<>();
+        for (McpServerConfig config : load(file).stream().sorted(java.util.Comparator.comparing(McpServerConfig::name)).toList()) {
+            Map<String, Object> entry = new java.util.TreeMap<>();
+            entry.put("name", config.name());
+            entry.put("transport", config.transport().name());
+            entry.put("command", config.command());
+            entry.put("endpoint", config.endpoint() == null ? "" : config.endpoint().toString());
+            entry.put("environment", new java.util.TreeMap<>(config.environment()));
+            entry.put("headers", new java.util.TreeMap<>(config.headers()));
+            entry.put("timeout", config.timeout().toString());
+            entry.put("enabled", config.enabled());
+            canonical.add(entry);
+        }
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(mapper.writeValueAsBytes(canonical)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     private McpServerConfig parse(String name, JsonNode node) {
         if (!node.isObject()) {
             throw new IllegalArgumentException("configuration must be an object");

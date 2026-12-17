@@ -62,6 +62,33 @@ class ExecutionPlanTest {
     }
 
     @Test
+    void unverifiedModelStopsCanContinueGenericWorkWithoutClaimingSuccess() {
+        ExecutionPlan plan = new ExecutionPlan(List.of(task("inspect", List.of()),
+                task("summarize", List.of("inspect"))));
+        List<String> order = new ArrayList<>();
+        ExecutionReport report = new DagExecutor().execute(plan, (task, dependencies) -> {
+            order.add(task.id());
+            if (task.id().equals("summarize")) {
+                assertEquals("model report", dependencies.get("inspect"));
+            }
+            return TaskOutcome.completedUnverified("model report");
+        });
+
+        assertEquals(List.of("inspect", "summarize"), order);
+        assertTrue(report.completed());
+        assertFalse(report.succeeded());
+        assertTrue(report.statuses().values().stream()
+                .allMatch(status -> status == TaskStatus.COMPLETED_UNVERIFIED));
+    }
+
+    @Test
+    void emptyReportCannotClaimVerifiedSuccess() {
+        ExecutionReport report = new ExecutionReport(Map.of(), Map.of());
+        assertFalse(report.succeeded());
+        assertFalse(report.completed());
+    }
+
+    @Test
     void passesDirectDependencyOutputsIntoConvergingNode() {
         ExecutionPlan plan = new ExecutionPlan(List.of(
                 task("left", List.of()),

@@ -40,6 +40,8 @@ cd "$project_root"
 if [ "${1:-}" = "--verify" ] && [ "$#" -eq 1 ]; then
   "$maven_command" -q clean verify
   java -jar target/you-agent-cli.jar --demo
+  java -jar target/you-agent-cli.jar --verification-demo
+  java -jar target/you-agent-cli.jar --recovery-demo
   exec java -jar target/you-agent-cli.jar --benchmark
 fi
 "$maven_command" -q -DskipTests package

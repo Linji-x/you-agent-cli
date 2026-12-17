@@ -54,6 +54,7 @@ public final class StdioMcpTransport implements McpTransport {
         ProcessBuilder builder = new ProcessBuilder(command)
                 .directory(workspace.toFile())
                 .redirectError(ProcessBuilder.Redirect.INHERIT);
+        dev.youagent.process.ChildEnvironment.restrict(builder.environment());
         builder.environment().putAll(environment);
         process = builder.start();
         reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
