@@ -65,6 +65,16 @@ public final class ToolRegistry implements AutoCloseable {
         return Collections.unmodifiableSet(tools.keySet());
     }
 
+    /** A capability subset for concurrent DAG workers. Tool names from MCP are never sufficient. */
+    public synchronized ToolRegistry readOnlyView() {
+        ToolRegistry view = new ToolRegistry(context);
+        for (Tool tool : tools.values()) {
+            if (tool instanceof ReadFileTool || tool instanceof ListDirectoryTool
+                    || tool instanceof GlobFilesTool || tool instanceof GrepCodeTool) view.register(tool);
+        }
+        return view;
+    }
+
     public synchronized void registerResource(AutoCloseable resource) {
         resources.add(resource);
     }

@@ -28,6 +28,41 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlanExecuteAgentTest {
+    @Test void parallelDeclarationCannotGrantWriteOrCommandCapabilities(@TempDir Path workspace) throws Exception {
+        String graph = """
+                {"tasks":[{"id":"read","description":"inspect","dependsOn":[],"parallelSafe":true}]}
+                """;
+        var seen = new ArrayList<String>();
+        var script = new QueueClient(response(graph), writes(writeCall("surprise","result.txt","oops")), response("done"));
+        try (var tools = ToolRegistry.standard(workspace, Duration.ofSeconds(2))) {
+            var agent = new PlanExecuteAgent((messages, definitions) -> {
+                definitions.forEach(d -> seen.add(d.name()));
+                return script.complete(messages, definitions);
+            }, tools, 3, 2);
+            var result = agent.run("inspect");
+            assertTrue(seen.contains("read_file"));
+            assertFalse(seen.contains("execute_command"));
+            assertFalse(seen.contains("write_file"));
+            assertFalse(seen.contains("index_codebase"));
+            assertFalse(Files.exists(workspace.resolve("result.txt")));
+            assertTrue(result.events().stream().anyMatch(e -> e.detail().contains("UNKNOWN_TOOL")));
+            assertTrue(tools.names().contains("write_file"));
+        }
+    }
+
+    @Test void rejectCoercedOrAmbiguousPlannerFields(@TempDir Path workspace) throws Exception {
+        String graph = """
+                {"tasks":[{"id":"read","description":"inspect","dependsOn":[],"parallelSafe":true}]}
+                """;
+        try (var tools = ToolRegistry.standard(workspace, Duration.ofSeconds(1))) {
+            var agent = new PlanExecuteAgent(new QueueClient(), tools, 2);
+            for (String invalid : List.of(graph.replace("true", "\"true\""), graph.replace("[]", "\"other\""),
+                    graph.replace("[]", "[3]"), graph.replace("true", "true,\"parallelSafe\":false"), graph + "{}")) {
+                assertThrows(IOException.class, () -> agent.parseTasks(invalid));
+            }
+        }
+    }
+
     @Test
     void dynamicPlanExecutesWithoutClaimingVerifiedSuccess(@TempDir Path workspace) throws Exception {
         QueueClient client = new QueueClient(

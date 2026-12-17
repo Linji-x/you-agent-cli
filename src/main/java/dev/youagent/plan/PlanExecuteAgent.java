@@ -27,8 +27,8 @@ public final class PlanExecuteAgent {
             Return JSON only: {"tasks":[{"id":"inspect","description":"...","dependsOn":[],
             "parallelSafe":false,"exclusiveResources":[]}]}
             Use 2-8 tasks. IDs must start with a letter. Dependencies must reference task IDs.
-            parallelSafe defaults to false. Set it true only for independent/read-only work.
-            Every parallel write must name its target path in exclusiveResources; shared resources serialize.
+            parallelSafe defaults to false. Use it only for independent read-only work.
+            Parallel nodes can only read/list/glob/grep. Keep all other nodes serial.
             Keep tasks independently verifiable and never include markdown fences.
             """;
     private static final String WORKER_PROMPT = """
@@ -40,7 +40,9 @@ public final class PlanExecuteAgent {
     private final ToolRegistry tools;
     private final int taskMaxRounds;
     private final int maxParallelism;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper()
+            .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     public PlanExecuteAgent(LlmClient client, ToolRegistry tools, int taskMaxRounds) {
         this(client, tools, taskMaxRounds, 1);
@@ -58,6 +60,8 @@ public final class PlanExecuteAgent {
                 ChatMessage.system(PLANNER_PROMPT),
                 ChatMessage.user(objective)
         ), List.of());
+        if (planning.finishReason() == LlmResponse.FinishReason.LENGTH)
+            throw new IOException("planner response truncated");
         if (!planning.toolCalls().isEmpty()) {
             throw new IOException("planner returned tool calls instead of a JSON plan");
         }
@@ -100,7 +104,8 @@ public final class PlanExecuteAgent {
                         + " or independent acceptance evidence):");
                 dependencies.forEach((id, output) -> assignment.append("\n- ").append(id).append(": ").append(output));
             }
-            AgentResult result = new ReActAgent(client, tools, taskMaxRounds, WORKER_PROMPT,
+            ToolRegistry capabilities = task.parallelSafe() ? tools.readOnlyView() : tools;
+            AgentResult result = new ReActAgent(client, capabilities, taskMaxRounds, WORKER_PROMPT,
                     () -> false, null, task.id(), trace)
                     .run(assignment.toString());
             workerResults.put(task.id(), result);
@@ -180,15 +185,29 @@ public final class PlanExecuteAgent {
         }
         List<PlanTask> tasks = new ArrayList<>();
         for (JsonNode node : taskNodes) {
-            List<String> dependencies = new ArrayList<>();
-            node.path("dependsOn").forEach(value -> dependencies.add(value.asText()));
-            List<String> resources = new ArrayList<>();
-            node.path("exclusiveResources").forEach(value -> resources.add(value.asText()));
+            if (!node.path("id").isTextual() || !node.path("description").isTextual()
+                    || node.path("description").asText().isBlank()
+                    || (node.has("parallelSafe") && !node.path("parallelSafe").isBoolean())) {
+                throw new IOException("invalid plan id, description or parallelSafe");
+            }
+            List<String> dependencies = strings(node, "dependsOn");
+            List<String> resources = strings(node, "exclusiveResources");
             tasks.add(new PlanTask(node.path("id").asText(), node.path("description").asText(),
                     dependencies, "", mapper.createObjectNode(), node.path("parallelSafe").asBoolean(false), resources));
         }
         new ExecutionPlan(tasks);
         return tasks;
+    }
+
+    private static List<String> strings(JsonNode node, String field) throws IOException {
+        if (!node.has(field)) return List.of();
+        if (!node.get(field).isArray()) throw new IOException(field + " must be an array");
+        var result = new ArrayList<String>();
+        for (var value : node.get(field)) {
+            if (!value.isTextual() || value.asText().isBlank()) throw new IOException("invalid " + field);
+            result.add(value.asText());
+        }
+        return result;
     }
 
     private static String stripFence(String value) {
