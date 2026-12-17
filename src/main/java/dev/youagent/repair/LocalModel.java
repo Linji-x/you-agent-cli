@@ -32,8 +32,9 @@ public final class LocalModel implements RepairRunner.Model, AutoCloseable {
             throw new IOException("Supply an existing GGUF model and run from the repository root.");
         String python = System.getenv().getOrDefault("YOU_AGENT_PYTHON", "python");
         String layers = Integer.toString(Integer.parseInt(System.getenv().getOrDefault("YOU_AGENT_GPU_LAYERS", "-1")));
+        String decoding = System.getenv().getOrDefault("YOU_AGENT_DECODING", "grammar");
         var builder = new ProcessBuilder(python, "-u", "-X", "utf8", worker.toAbsolutePath().toString(),
-                "--model", model.toAbsolutePath().toString(), "--gpu-layers", layers);
+                "--model", model.toAbsolutePath().toString(), "--gpu-layers", layers, "--decoding", decoding);
         ChildEnvironment.restrict(builder.environment());
         String devices = System.getenv("GGML_VK_VISIBLE_DEVICES");
         if (devices != null && devices.matches("[0-9]+(,[0-9]+)*"))
