@@ -14,6 +14,13 @@ Roadmap items describe intended work, not shipped behavior. The README and tests
 
 ## Next
 
+### Repair evaluation
+
+- [x] Publish two controlled decoding runs, a paired feedback comparison, replayable candidates and post-hoc boundary audits.
+- [x] Provide a local Java task service with idempotent admission, persisted transitions and resumable SSE.
+- [ ] Freeze new unseen task families before testing any next policy. Report results separately from guard-v1.
+- [ ] Evaluate typed routing only after a concrete semantic decision and a measurable baseline exist.
+
 ### Runtime safety
 
 - [ ] Optional container/VM execution backend with network and filesystem policies.

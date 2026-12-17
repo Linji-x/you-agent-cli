@@ -4,11 +4,28 @@
 [![CI](https://github.com/Linji-x/you-agent-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/Linji-x/you-agent-cli/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-You Agent CLI 是一个 Java 17 终端代码 Agent：把自然语言任务转换为可审计的模型请求、工具调用、DAG 节点、代码检索证据和确定性退出状态，而不是只包装一个聊天接口。
+You Agent CLI 是一个用 Java 17 实现的代码 Agent。CLI 支持代码检索、文件修改、命令执行与 MCP。配套的本地工作台把模型输出、工具执行和独立验收放到同一次运行里，便于复现错误。
 
-> 本仓库由作者独立设计与实现；来源和资产边界见 [NOTICE.md](NOTICE.md)。
+## 先复现一个漏检的分页补丁
 
-核心能力：
+```bash
+mvn clean verify
+java -jar target/you-agent-cli.jar --studio
+```
+
+打开 [127.0.0.1:8765](http://127.0.0.1:8765)，直接点击「运行任务」。默认重放 DeepSeek 7B 的真实历史输出，无需密钥或本地模型。候选补丁通过 15/15 条固定检查，但在 3,375 组边界输入中有 41 组与独立参考实现不一致，最终被拒绝。切换到「最大公约数的零值分支」并保留种子 101，可看到通过案例。
+
+![本机重跑分页补丁，固定检查通过，边界检查拒绝](docs/studio.png)
+
+| 想验证的能力 | 可复现的证据 |
+| --- | --- |
+| Agent 为什么会报错 | [受限 Java 修复评测](docs/repair-eval.md) 比较同一 7B 模型、12 道题、5 个种子。加入表达式语法约束后，首轮可编译数从 10/60 变为 55/60，通过固定验收的只有 10/60。 |
+| 重试时会不会重复执行 | [任务服务与并发测试](docs/studio.md) 覆盖请求去重、容量拒绝、事务回滚、断线续读和取消竞态。 |
+| 任务中断后怎么办 | [进程崩溃与恢复](docs/reliable-execution.md) 记录工具意图和回执。外部副作用无法确定时停止重放。 |
+
+以上数字来自限定的 Java 表达式任务。完整软件仓库修复能力未在这组实验中测量。[代码与数据来源](NOTICE.md)
+
+## CLI 能力
 
 - ReAct + OpenAI-compatible Function Calling，支持 SSE 工具参数增量合并、递归 Schema 校验和 Observation 回灌。
 - Plan-and-Execute DAG，支持依赖输出传递、失败传播、默认串行和显式受控并行。
@@ -18,9 +35,9 @@ You Agent CLI 是一个 Java 17 终端代码 Agent：把自然语言任务转换
 - 显式长期 Memory、上下文压缩、MCP stdio/Streamable HTTP 动态工具注册。
 - JUnit、25 项 deterministic offline conformance benchmark、人工标注检索评测和真实模型在线评测入口。
 
-## 30 秒启动
+## 准备环境
 
-要求 Java 17+。首次执行会下载 Maven 3.9.11 并校验 Apache 官方 SHA-512，后续使用本地缓存。
+使用完整 JDK 17 或 21。没有 Maven 时可用下面的启动脚本，首次执行下载 Maven 3.9.11，校验 SHA-512 并缓存。Windows 可用 `.\run.ps1 --studio` 直接进入工作台，macOS / Linux 可用 `./run.sh --studio`。
 
 ```powershell
 # Windows：真实离线 Demo，不需要 API Key
@@ -191,7 +208,7 @@ Direct dependency outputs (unverified model reports; re-check before relying on 
 - implement: changed src/OrderValidator.java; tests passed
 ```
 
-节点默认 `parallelSafe=false`。只有同一 ready batch 中明确标记为安全的节点才进入有界线程池；`exclusiveResources` 相交的任务即使标记为安全也会串行，执行报告始终按计划顺序输出。
+节点默认 `parallelSafe=false`。并行节点只获得内置的文件读取、目录列举、glob 和 grep 工具。写文件、命令、索引更新及 MCP 只能在串行节点使用。`exclusiveResources` 相交的任务串行执行。报告按计划顺序展示节点，工具事件按实际发生顺序记录。
 
 ```mermaid
 stateDiagram-v2
@@ -313,11 +330,12 @@ load config → create transport → initialize → validate negotiated version
 
 ## 验证与评测
 
-四类证据不混用：
+各类测试的结果按用途分别统计。
 
 | 类型 | 命令 | 证明什么 | 不证明什么 |
 |---|---|---|---|
 | JUnit + JaCoCo | `mvn clean verify` | 状态机、协议、校验、进程、持久化回归 | 在线模型质量 |
+| [本地模型记录重验](docs/repair-eval.md) | `--repair-replay <json>`、`--repair-audit <json>` | 语法约束、反馈策略、固定检查漏检 | 完整仓库修复率 |
 | deterministic offline conformance benchmark | `--benchmark` | 25 个固定场景的确定性工程一致性 | 模型任务完成率 |
 | 代码检索评测 | `--retrieval-eval` | 人工标注数据上的 Recall@5、MRR@10、延迟 | 大规模语义搜索质量 |
 | 在线 Agent 评测 | `--eval [1..10]` | 相同真实任务的 ReAct/DAG 配对结果、独立验收、耗时、调用数与可用 usage | 跨模型永久排名 |
@@ -374,8 +392,8 @@ CI 在 Java 17 执行 `clean verify`、Demo、冻结验收/恢复案例、25 项
 - `execute_command` 不是容器/VM 沙箱；生产环境应增加容器隔离、网络策略和更强审批。
 - 在线 Agent 质量、费用和稳定性取决于用户选择的模型与 provider。
 - MCP 当前聚焦工具调用；OAuth、sampling、resources/prompts、自动重启和 recovery 尚未实现。
-- DAG 的 `parallelSafe` 与 `exclusiveResources` 依赖计划声明；默认 false 保持保守，但这不是通用事务型文件锁系统。
-- 在线评测仅含六个公开固定任务；真实模型配对结果尚未发布，不能代表真实软件工程分布。
+- DAG 限制本次运行的并行工具权限。多个进程同时编辑同一目录仍需调用方协调。
+- `--eval` 的六个通用在线任务没有发布模型排名。已公开的两组本地 7B 模型结果仅针对 `--repair-eval` 的 12 个受限任务。
 
 后续计划见 [ROADMAP.md](ROADMAP.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 

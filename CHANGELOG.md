@@ -8,6 +8,11 @@ The v0.2 integration is unreleased; `v0.1.0` is the latest published tag.
 
 ### Reliability corrections
 
+- Introduce a loopback-only repair console, idempotent SQLite queue, cancellation, event replay and restart reconciliation.
+- Publish two paired 7B runs, offline proposal replay and independent boundary audits for twelve Java predicate tasks.
+- Restrict parallel DAG workers to built-in readers, correlate events by invocation and stop child processes on interruption.
+- Update SQLite JDBC to 3.55.0.0 and limit inherited child environments.
+
 - Separate normal model-loop completion from independently accepted tasks. Dynamic DAG nodes remain `COMPLETED_UNVERIFIED`; caller-frozen graphs require exact artifact checks, dependency preflight and final revalidation.
 - Add durable single-ReAct-task sessions, bounded disk-effect reconciliation, explicit `RECOVERY_REQUIRED` / `OUTCOME_UNKNOWN`, and real child-process crash replays.
 - Replace substring/tool-event online grading with exact artifacts, frozen Java compile/run checks, workspace manifests, paired ReAct/DAG attempts, shared call budgets, and explicit live/mock provenance.
