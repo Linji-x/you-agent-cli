@@ -74,6 +74,38 @@ class ReActAgentTest {
         assertEquals(3, result.rounds());
     }
 
+    @Test
+    void successfulCallResetsConsecutiveFailureCounter(@TempDir Path workspace) {
+        ToolCall missing = new ToolCall("bad", "missing_tool", mapper.createObjectNode());
+        ToolCall success = new ToolCall("ok", "list_directory", mapper.createObjectNode().put("path", "."));
+        LlmResponse failed = new LlmResponse("", List.of(missing), LlmResponse.FinishReason.TOOL_CALLS);
+        ReActAgent agent = new ReActAgent(new QueueClient(
+                failed,
+                failed,
+                new LlmResponse("", List.of(success), LlmResponse.FinishReason.TOOL_CALLS),
+                failed,
+                failed,
+                new LlmResponse("Recovered without a false fuse", List.of(), LlmResponse.FinishReason.STOP)
+        ), ToolRegistry.standard(workspace, Duration.ofSeconds(2)), 6, "test");
+
+        AgentResult result = agent.run("recover between failures");
+
+        assertEquals(AgentResult.ExitReason.COMPLETED, result.exitReason());
+        assertEquals(6, result.rounds());
+    }
+
+    @Test
+    void lengthFinishDrainsCompleteToolsThenStopsWithoutAnotherModelRequest(@TempDir Path workspace) {
+        ToolCall write = new ToolCall("write", "write_file", mapper.createObjectNode().put("path", "length.txt").put("content", "written"));
+        ReActAgent agent = new ReActAgent(new QueueClient(
+                new LlmResponse("truncated", List.of(write), LlmResponse.FinishReason.LENGTH)),
+                ToolRegistry.standard(workspace, Duration.ofSeconds(2)), 5, "test");
+        AgentResult result = agent.run("write");
+        assertEquals(AgentResult.ExitReason.LENGTH_LIMIT, result.exitReason());
+        assertEquals(1, result.rounds());
+        assertTrue(result.history().stream().anyMatch(message -> "write".equals(message.toolCallId())));
+    }
+
     private static final class QueueClient implements LlmClient {
         private final Queue<LlmResponse> responses;
 

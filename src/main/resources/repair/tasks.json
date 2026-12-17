@@ -1,0 +1,122 @@
+[
+  {
+    "id": "gcd-zero",
+    "title": "最大公约数的零值分支",
+    "origin": "Math-94",
+    "params": ["left","right"],
+    "contract": "Should the GCD algorithm take its zero-input shortcut? Take it when at least one signed int operand is zero, including the pair (0, 0).",
+    "buggy": "left * right == 0",
+    "visible": [{"values":[0,7],"expected":true},{"values":[1,-2],"expected":false},{"values":[65536,65536],"expected":false},{"values":[-1,0],"expected":true}],
+    "heldOut": [{"values":[0,0],"expected":true},{"values":[1,1],"expected":false},{"values":[0,-17],"expected":true},{"values":[65536,-131072],"expected":false},{"values":[-2147483648,2],"expected":false},{"values":[2147483647,1],"expected":false},{"values":[-2,0],"expected":true}]
+  },
+  {
+    "id": "zip-size",
+    "title": "ZIP 扩展字段长度",
+    "origin": "Compress-19",
+    "params": ["actual","expected"],
+    "contract": "Should the ZIP reader reject the field? A truncated field is invalid. An exact match or additional bytes at the end are permitted. Both lengths are nonnegative.",
+    "buggy": "actual != expected",
+    "visible": [{"values":[3,4],"expected":true},{"values":[5,4],"expected":false},{"values":[4,4],"expected":false}],
+    "heldOut": [{"values":[0,0],"expected":false},{"values":[1,0],"expected":false},{"values":[0,1],"expected":true},{"values":[2147483647,0],"expected":false},{"values":[9,8],"expected":false},{"values":[7,16],"expected":true}]
+  },
+  {
+    "id": "base64-wrap",
+    "title": "Base64 空行分隔符",
+    "origin": "Codec-2",
+    "params": ["lineWidth","written"],
+    "contract": "Append a final separator if wrapping is enabled (strictly positive line width) and at least one byte has already been written. The byte count is nonnegative.",
+    "buggy": "lineWidth > 0",
+    "visible": [{"values":[76,0],"expected":false},{"values":[76,4],"expected":true},{"values":[0,5],"expected":false}],
+    "heldOut": [{"values":[0,0],"expected":false},{"values":[-1,20],"expected":false},{"values":[1,1],"expected":true},{"values":[64,0],"expected":false},{"values":[76,76],"expected":true},{"values":[23,80],"expected":true}]
+  },
+  {
+    "id": "short-year",
+    "title": "日期格式中的两位年份",
+    "origin": "Lang-18",
+    "params": ["width"],
+    "contract": "Select the two-digit year rule for exactly two pattern letters. All other positive widths use the full-year rule.",
+    "buggy": "width < 4",
+    "visible": [{"values":[1],"expected":false},{"values":[2],"expected":true},{"values":[4],"expected":false}],
+    "heldOut": [{"values":[3],"expected":false},{"values":[5],"expected":false},{"values":[6],"expected":false},{"values":[10],"expected":false},{"values":[2147483647],"expected":false}]
+  },
+  {
+    "id": "hex-width",
+    "title": "十六进制数值范围",
+    "origin": "Lang-1",
+    "params": ["digits","leading"],
+    "contract": "Does a positive hexadecimal magnitude need more than a signed 32-bit int? Leading zeros have been stripped. digits is the remaining digit count (at least 1). leading is the first digit as an integer from 1 to 15.",
+    "buggy": "digits > 8",
+    "visible": [{"values":[7,15],"expected":false},{"values":[8,8],"expected":true},{"values":[9,1],"expected":true},{"values":[8,1],"expected":false}],
+    "heldOut": [{"values":[1,10],"expected":false},{"values":[8,7],"expected":false},{"values":[8,15],"expected":true},{"values":[9,8],"expected":true},{"values":[16,15],"expected":true},{"values":[7,8],"expected":false},{"values":[8,9],"expected":true}]
+  },
+  {
+    "id": "root-sign",
+    "title": "求根区间与端点",
+    "origin": "Math-85",
+    "params": ["loSign","hiSign"],
+    "contract": "Reject the bracket only if the two endpoint values have the same nonzero sign. Endpoints equal to zero are roots. Each argument is a sign in {-1, 0, 1}.",
+    "buggy": "loSign * hiSign >= 0",
+    "visible": [{"values":[-1,1],"expected":false},{"values":[0,1],"expected":false},{"values":[-1,-1],"expected":true}],
+    "heldOut": [{"values":[1,1],"expected":true},{"values":[1,-1],"expected":false},{"values":[0,-1],"expected":false},{"values":[0,0],"expected":false},{"values":[-1,0],"expected":false},{"values":[1,0],"expected":false}]
+  },
+  {
+    "id": "zone-offset",
+    "title": "时区偏移量校验",
+    "origin": "Time-8",
+    "params": ["hours","minutes"],
+    "contract": "Validate a time-zone offset. Hours must be in [-23,23], minutes in [-59,59]. If hours are positive the minute value may not be negative. Negative and zero hours accept either sign of minutes.",
+    "buggy": "hours >= -23 && hours <= 23 && minutes >= 0 && minutes <= 59",
+    "visible": [{"values":[-3,-15],"expected":true},{"values":[3,-15],"expected":false},{"values":[23,59],"expected":true},{"values":[24,0],"expected":false},{"values":[1,60],"expected":false}],
+    "heldOut": [{"values":[0,-1],"expected":true},{"values":[-23,-59],"expected":true},{"values":[-23,59],"expected":true},{"values":[-24,0],"expected":false},{"values":[1,-1],"expected":false},{"values":[-1,-60],"expected":false},{"values":[0,60],"expected":false},{"values":[0,0],"expected":true},{"values":[1,0],"expected":true},{"values":[23,58],"expected":true}]
+  },
+  {
+    "id": "link-mode",
+    "title": "归档文件类型判断",
+    "origin": "Compress-42",
+    "params": ["mode"],
+    "contract": "Recognize a symbolic link. The file type consists of bits 12 through 15 (mask 61440 in decimal) and must equal 40960. All other bits are permissions or flags and must be ignored.",
+    "buggy": "(mode & 40960) == 40960",
+    "visible": [{"values":[40960],"expected":true},{"values":[41471],"expected":true},{"values":[61440],"expected":false},{"values":[32768],"expected":false}],
+    "heldOut": [{"values":[0],"expected":false},{"values":[16384],"expected":false},{"values":[45056],"expected":false},{"values":[49152],"expected":false},{"values":[57344],"expected":false},{"values":[40961],"expected":true},{"values":[106496],"expected":true},{"values":[-1],"expected":false}]
+  },
+  {
+    "id": "page-range",
+    "title": "分页参数越界",
+    "origin": "custom",
+    "params": ["size","start","count"],
+    "contract": "A page [start, start + count) must fit in a nonnegative size. All parameters are signed int. Reject negative inputs, allow an empty page at the end, and handle overflow correctly.",
+    "buggy": "start >= 0 && count >= 0 && start + count <= size",
+    "visible": [{"values":[5,0,5],"expected":true},{"values":[5,5,0],"expected":true},{"values":[5,3,3],"expected":false},{"values":[5,2147483647,1],"expected":false},{"values":[3,-1,1],"expected":false}],
+    "heldOut": [{"values":[0,0,0],"expected":true},{"values":[1,1,-1],"expected":false},{"values":[-2147483648,1,2],"expected":false},{"values":[2147483647,2147483647,0],"expected":true},{"values":[0,2147483647,2147483647],"expected":false},{"values":[12,9,4],"expected":false},{"values":[2,0,3],"expected":false},{"values":[10,7,3],"expected":true},{"values":[10,6,3],"expected":true},{"values":[-1,0,0],"expected":false}]
+  },
+  {
+    "id": "booking",
+    "title": "预约时间冲突",
+    "origin": "custom",
+    "params": ["a","b","c","d"],
+    "contract": "Return true exactly when two half-open reservations [a,b) and [c,d) overlap for a positive duration. Reject inverted or empty intervals. Touching endpoints are allowed without overlap.",
+    "buggy": "a <= d && c <= b",
+    "visible": [{"values":[1,4,2,5],"expected":true},{"values":[1,2,2,3],"expected":false},{"values":[3,3,1,4],"expected":false},{"values":[1,8,4,2],"expected":false},{"values":[5,8,1,4],"expected":false}],
+    "heldOut": [{"values":[0,0,0,0],"expected":false},{"values":[1,2,0,1],"expected":false},{"values":[0,6,3,3],"expected":false},{"values":[6,5,1,8],"expected":false},{"values":[1,5,2,3],"expected":true},{"values":[-2147483648,1,0,2147483647],"expected":true},{"values":[-3,-1,-3,-1],"expected":true},{"values":[2,4,-1,3],"expected":true},{"values":[1,2,4,5],"expected":false}]
+  },
+  {
+    "id": "quota",
+    "title": "退款额度校验",
+    "origin": "custom",
+    "params": ["paid","refunded","requested"],
+    "contract": "Authorize a positive new refund only when paid and previously refunded amounts are nonnegative, and cumulative refunds do not exceed payment. Use signed int cents, including extreme values.",
+    "buggy": "requested > 0 && refunded + requested <= paid",
+    "visible": [{"values":[100,20,80],"expected":true},{"values":[100,20,81],"expected":false},{"values":[100,-1,1],"expected":false},{"values":[1,2147483647,2],"expected":false},{"values":[1,0,0],"expected":false}],
+    "heldOut": [{"values":[0,0,0],"expected":false},{"values":[1,0,1],"expected":true},{"values":[120,110,-1],"expected":false},{"values":[-2147483648,1,1],"expected":false},{"values":[2147483647,2147483646,1],"expected":true},{"values":[2147483647,2147483646,2],"expected":false},{"values":[100,101,1],"expected":false},{"values":[-10,-100,10],"expected":false},{"values":[0,1,1],"expected":false}]
+  },
+  {
+    "id": "retry-policy",
+    "title": "幂等请求重试",
+    "origin": "custom",
+    "params": ["status","safe","attempts"],
+    "contract": "Retry only idempotent requests (safe == 1) with fewer than three attempts already made and nonnegative attempt count. Retry status 429 or any 5xx except 501 and 505. Other codes must stop.",
+    "buggy": "attempts < 3 && status >= 500",
+    "visible": [{"values":[503,1,1],"expected":true},{"values":[501,1,2],"expected":false},{"values":[429,1,0],"expected":true},{"values":[503,0,0],"expected":false},{"values":[502,1,3],"expected":false},{"values":[600,1,0],"expected":false}],
+    "heldOut": [{"values":[505,1,0],"expected":false},{"values":[500,1,-1],"expected":false},{"values":[599,1,2],"expected":true},{"values":[429,0,1],"expected":false},{"values":[400,1,0],"expected":false},{"values":[500,1,0],"expected":true},{"values":[504,2,1],"expected":false},{"values":[502,1,2],"expected":true},{"values":[428,1,1],"expected":false},{"values":[429,1,3],"expected":false}]
+  }
+]

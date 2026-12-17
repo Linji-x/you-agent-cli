@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "objective": "Create greeting.txt containing exactly hello followed by a newline.",
+  "tasks": [
+    {
+      "id": "write-greeting",
+      "description": "Use write_file to create greeting.txt with exactly hello followed by a newline.",
+      "dependsOn": [],
+      "checks": [
+        {"type": "file_text_equals", "path": "greeting.txt", "expected": "hello\n"}
+      ]
+    }
+  ]
+}

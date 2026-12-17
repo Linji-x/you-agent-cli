@@ -26,7 +26,7 @@ import dev.youagent.plan.TaskOutcome;
 import dev.youagent.plan.TaskStatus;
 import dev.youagent.search.ChunkType;
 import dev.youagent.search.CodeRelation;
-import dev.youagent.search.HashEmbeddingModel;
+import dev.youagent.search.FeatureHashEmbeddingModel;
 import dev.youagent.search.SqliteCodeIndex;
 import dev.youagent.tool.ToolExecution;
 import dev.youagent.tool.ToolRegistry;
@@ -88,7 +88,7 @@ final class BenchmarkScenarios {
                 new LlmResponse("", List.of(call), LlmResponse.FinishReason.TOOL_CALLS),
                 new LlmResponse("done", List.of(), LlmResponse.FinishReason.STOP));
         AgentResult result = agent.run("write result");
-        require(result.completed() && Files.readString(workspace.resolve("result.txt")).equals("ok"), "write or finish failed");
+        require(result.loopCompleted() && Files.readString(workspace.resolve("result.txt")).equals("ok"), "write or finish failed");
         require(result.history().stream().anyMatch(message -> message.role().equals("tool")), "tool result missing from history");
         return "COMPLETED in 2 rounds; tool result present";
     }
@@ -114,7 +114,7 @@ final class BenchmarkScenarios {
     private String reactDirectFinish(Path workspace) {
         AgentResult result = agent(workspace, 3,
                 new LlmResponse("final answer", List.of(), LlmResponse.FinishReason.STOP)).run("answer");
-        require(result.completed() && result.rounds() == 1, "direct finish failed");
+        require(result.loopCompleted() && result.rounds() == 1, "direct finish failed");
         return "COMPLETED in 1 round with no tools";
     }
 
@@ -123,7 +123,7 @@ final class BenchmarkScenarios {
         AgentResult result = agent(workspace, 3,
                 new LlmResponse("", List.of(invalid), LlmResponse.FinishReason.TOOL_CALLS),
                 new LlmResponse("recovered", List.of(), LlmResponse.FinishReason.STOP)).run("recover");
-        require(result.completed(), "agent did not recover");
+        require(result.loopCompleted(), "agent did not recover");
         require(result.history().stream().anyMatch(message -> message.role().equals("tool")
                 && message.content().contains("INVALID_ARGUMENTS")), "structured error not observed");
         return "INVALID_ARGUMENTS fed back; next round COMPLETED";
@@ -336,7 +336,7 @@ final class BenchmarkScenarios {
     }
 
     private SqliteCodeIndex index(Path workspace) throws Exception {
-        return new SqliteCodeIndex(workspace, workspace.resolve(".data/index.db"), new HashEmbeddingModel(128));
+        return new SqliteCodeIndex(workspace, workspace.resolve(".data/index.db"), new FeatureHashEmbeddingModel(128));
     }
 
     private void writeSearchFixture(Path workspace) throws IOException {

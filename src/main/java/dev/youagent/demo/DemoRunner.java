@@ -42,9 +42,11 @@ public final class DemoRunner {
                         .append(report.statuses().get(task.id())).append(" : ")
                         .append(oneLine(output)).append('\n');
             }
+            boolean exactArtifact = Files.readString(sandbox.resolve("demo-output/Hello.java")).equals(
+                    "public final class Hello { public static String greet() { return \"hello\"; } }\n");
             transcript.append("RESULT ")
-                    .append(report.succeeded() ? "SUCCESS" : "FAILED")
-                    .append("; verified demo-output/Hello.java\n");
+                    .append(report.succeeded() && exactArtifact ? "SUCCESS" : "FAILED")
+                    .append("; independent exact content check of demo-output/Hello.java\n");
             return transcript.toString();
         } finally {
             deleteTree(sandbox);

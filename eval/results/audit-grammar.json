@@ -1,0 +1,337 @@
+{
+  "reportSha256" : "cbf032b9a33bc338ef302fee4907247edd594daf7f90f2c68bb734a29ec7aefb",
+  "findings" : [ {
+    "task" : "gcd-zero",
+    "seed" : 101,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 101,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 101,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 211,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 211,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 307,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 307,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "gcd-zero",
+    "seed" : 307,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 225,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "zip-size",
+    "seed" : 401,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 169,
+      "failures" : 12,
+      "firstMismatch" : "[actual, expected] = [0, 2147483647], expected true, got false"
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 101,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 211,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 211,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 307,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 307,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 307,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 503,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 503,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 503,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "root-sign",
+    "seed" : 401,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 9,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "root-sign",
+    "seed" : 401,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 9,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 401,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 80,
+      "firstMismatch" : "[size, start, count] = [1, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 401,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 80,
+      "firstMismatch" : "[size, start, count] = [1, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 401,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 80,
+      "firstMismatch" : "[size, start, count] = [1, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 503,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 121,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 503,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "quota",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 96,
+      "firstMismatch" : "[paid, refunded, requested] = [0, 2, 2147483647], expected false, got true"
+    }
+  } ]
+}

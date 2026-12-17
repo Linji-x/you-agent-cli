@@ -1,0 +1,139 @@
+{
+  "reportSha256" : "5f02da9746a252267d6927e637e2b0bcde7f1c393476fe01b46b9bcdf5998ed0",
+  "findings" : [ {
+    "task" : "zip-size",
+    "seed" : 401,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 169,
+      "failures" : 12,
+      "firstMismatch" : "[actual, expected] = [0, 2147483647], expected true, got false"
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 101,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 211,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 307,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "base64-wrap",
+    "seed" : 503,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 195,
+      "failures" : 0,
+      "firstMismatch" : ""
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 101,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 211,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "first",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "binary",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  }, {
+    "task" : "page-range",
+    "seed" : 307,
+    "arm" : "counterexample",
+    "audit" : {
+      "checked" : 3375,
+      "failures" : 41,
+      "firstMismatch" : "[size, start, count] = [-2147483648, 1, 2147483647], expected false, got true"
+    }
+  } ]
+}
