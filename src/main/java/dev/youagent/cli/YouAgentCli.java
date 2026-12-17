@@ -69,6 +69,13 @@ public final class YouAgentCli {
             return repl(workspace);
         }
         return switch (args[0]) {
+            case "--studio" -> {
+                if (args.length > 3) throw new IllegalArgumentException("--studio [port] [model.gguf]");
+                int port = args.length > 1 ? Integer.parseInt(args[1]) : 8765;
+                dev.youagent.server.RepairServer.launch(workspace, port,
+                        args.length == 3 ? workspace.resolve(args[2]) : null);
+                yield 0;
+            }
             case "--repair-eval" -> {
                 if (args.length != 3) throw new IllegalArgumentException("--repair-eval <model.gguf> <new-report.json>");
                 RepairCampaign.evaluate(workspace, workspace.resolve(args[1]), workspace.resolve(args[2]));
@@ -494,6 +501,7 @@ public final class YouAgentCli {
                   --recovery-demo        replay real process crashes and bounded recovery (offline)
                   --repair-eval <gguf> <json>   run paired Java guard repairs with a local model
                   --repair-replay <json>        recompile published candidates offline
+                  --studio [port] [gguf]        local repair console at http://127.0.0.1:8765
                   --retrieval-eval       run the labeled code-retrieval evaluation
                   --eval [1..10]         compare ReAct/DAG on the same tasks (credentials required)
                   --once <task>          run and journal one ReAct task; prints resumable session id
