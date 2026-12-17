@@ -86,6 +86,12 @@ public final class YouAgentCli {
                 System.out.println(RepairCampaign.replay(workspace.resolve(args[1])));
                 yield 0;
             }
+            case "--repair-audit" -> {
+                if (args.length != 2) throw new IllegalArgumentException("--repair-audit <report.json>");
+                System.out.println(new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
+                        .writeValueAsString(RepairCampaign.audit(workspace.resolve(args[1]))));
+                yield 0;
+            }
             case "--help", "-h" -> {
                 printHelp();
                 yield 0;
@@ -501,6 +507,7 @@ public final class YouAgentCli {
                   --recovery-demo        replay real process crashes and bounded recovery (offline)
                   --repair-eval <gguf> <json>   run paired Java guard repairs with a local model
                   --repair-replay <json>        recompile published candidates offline
+                  --repair-audit <json>         audit guard-v1 passes against independent boundary grids
                   --studio [port] [gguf]        local repair console at http://127.0.0.1:8765
                   --retrieval-eval       run the labeled code-retrieval evaluation
                   --eval [1..10]         compare ReAct/DAG on the same tasks (credentials required)

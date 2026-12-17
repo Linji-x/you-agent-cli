@@ -22,6 +22,12 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress clean verify
       - name: Offline end-to-end demo
         run: java -jar target/you-agent-cli.jar --demo
+      - name: Recompile both model traces and verify the independent boundary audits
+        run: |
+          java -Xmx512m -jar target/you-agent-cli.jar --repair-audit eval/results/guard-deepseek-r1-7b.json > target/audit-json.json
+          java -Xmx512m -jar target/you-agent-cli.jar --repair-audit eval/results/guard-grammar-deepseek-r1-7b.json > target/audit-grammar.json
+          diff --strip-trailing-cr eval/results/audit-json.json target/audit-json.json
+          diff --strip-trailing-cr eval/results/audit-grammar.json target/audit-grammar.json
       - name: Frozen acceptance and process-crash recovery replays
         run: |
           java -jar target/you-agent-cli.jar --verification-demo

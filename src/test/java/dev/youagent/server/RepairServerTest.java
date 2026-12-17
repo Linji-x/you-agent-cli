@@ -124,6 +124,18 @@ class RepairServerTest {
         }
     }
 
+    @Test void historicalPatchCanPassEveryFrozenCheckAndFailBoundaryAudit() throws Exception {
+        var body = DEMO.replace("short-year", "page-range").replace("DEMO", "REPLAY");
+        String path = send(post("replay", body)).headers().firstValue("Location").orElseThrow();
+        assertTrue(send(request(path + "/stream")).body().contains("REJECTED"));
+        var result = get(path).path("result");
+        assertEquals(15, result.at("/last/passed").asInt());
+        assertEquals(3375, result.at("/audit/checked").asInt());
+        assertEquals(41, result.at("/audit/failures").asInt());
+        assertFalse(result.path("accepted").asBoolean());
+        assertEquals(1, inModel.getCount());
+    }
+
     private HttpRequest.Builder request(String path) {
         return HttpRequest.newBuilder(root.resolve(path)).timeout(Duration.ofSeconds(25));
     }

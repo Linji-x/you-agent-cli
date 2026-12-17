@@ -42,7 +42,7 @@ public final class RepairRunner {
     public record Attempt(Proposal proposal, GuardCheck visible) {}
     public record Result(String task, int seed, String feedback, AgentResult.ExitReason exit,
                          List<Proposal> generations, List<Attempt> attempts, GuardCheck initial, GuardCheck first, GuardCheck last,
-                         boolean accepted, long elapsedMs) {
+                         boolean accepted, long elapsedMs, BoundaryOracle audit) {
         public int calls() { return generations.size(); }
     }
 
@@ -50,6 +50,12 @@ public final class RepairRunner {
 
     public static Result run(RepairTask task, int seed, Model model, boolean detailed,
                              BooleanSupplier cancelled, Consumer<AgentEvent> observer) {
+        return run(task, seed, model, detailed, cancelled, observer, true);
+    }
+
+    /** guard-v1 is frozen for historical comparisons. Service runs additionally audit passing patches. */
+    static Result run(RepairTask task, int seed, Model model, boolean detailed,
+                      BooleanSupplier cancelled, Consumer<AgentEvent> observer, boolean auditEnabled) {
         long start = System.nanoTime();
         var tool = new PatchTool(task, detailed);
         var generations = new ArrayList<Proposal>();
@@ -86,8 +92,11 @@ public final class RepairRunner {
         }
         boolean accepted = loop.exitReason() == AgentResult.ExitReason.TOOL_CONDITION
                 && !original.ok() && last != null && last.ok() && !cancelled.getAsBoolean();
+        BoundaryOracle audit = accepted && auditEnabled
+                ? BoundaryOracle.check(task, attempts.get(attempts.size() - 1).proposal().expression()) : null;
+        if (audit != null) accepted = audit.passed() && !cancelled.getAsBoolean();
         return new Result(task.id(), seed, detailed ? "counterexample" : "binary", loop.exitReason(),
-                List.copyOf(generations), attempts, original, first, last, accepted, (System.nanoTime() - start) / 1_000_000);
+                List.copyOf(generations), attempts, original, first, last, accepted, (System.nanoTime() - start) / 1_000_000, audit);
     }
 
     private static final class PatchTool implements Tool {

@@ -30,7 +30,7 @@ public final class RepairServer implements AutoCloseable {
             .enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     private static final Map<String, String> ASSETS = Map.of(
-            "/", "index.html", "/app.js", "app.js", "/style.css", "style.css");
+            "/", "index.html", "/app.js", "app.js", "/style.css", "style.css", "/mark.svg", "mark.svg");
     private final RunService service;
     private final HttpServer http;
     private final ThreadPoolExecutor executor = new ThreadPoolExecutor(12, 12, 0, TimeUnit.SECONDS,
@@ -88,7 +88,8 @@ public final class RepairServer implements AutoCloseable {
             String resource = ASSETS.get(path);
             try (var stream = RepairServer.class.getResourceAsStream("/web/" + resource)) {
                 if (stream == null) { error(ex, 404, "Asset missing"); return; }
-                send(ex, 200, path.endsWith("js") ? "text/javascript" : path.endsWith("css") ? "text/css" : "text/html",
+                send(ex, 200, path.endsWith("js") ? "text/javascript" : path.endsWith("css") ? "text/css"
+                                : path.endsWith("svg") ? "image/svg+xml" : "text/html",
                         stream.readAllBytes());
             }
         } else if (get && path.equals("/api/catalog")) json(ex, 200, service.catalog());

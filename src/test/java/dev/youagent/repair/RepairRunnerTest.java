@@ -33,6 +33,11 @@ class RepairRunnerTest {
             assertTrue(broken.compiled(), task.id());
             assertTrue(broken.passed() > 0 && !broken.ok(), task.id());
             assertTrue(GuardCheck.evaluate(task, FIXES.get(task.id()), true).ok(), task.id());
+            assertTrue(BoundaryOracle.check(task, FIXES.get(task.id())).passed(), task.id());
+            for (var sample : java.util.stream.Stream.concat(task.visible().stream(), task.heldOut().stream()).toList()) {
+                assertEquals(sample.expected(), BoundaryOracle.reference(task.id(),
+                        sample.values().stream().mapToInt(Integer::intValue).toArray()), task.id() + sample);
+            }
             var inputs = java.util.stream.Stream.concat(task.visible().stream(), task.heldOut().stream())
                     .map(RepairTask.Example::values).toList();
             assertEquals(inputs.size(), inputs.stream().distinct().count(), task.id());
@@ -50,6 +55,18 @@ class RepairRunnerTest {
         assertFalse(GuardCheck.evaluate(task, "left + right", true).compiled());
         assertFalse(GuardCheck.evaluate(task, "1 / left == 0", true).ok());
         assertTrue(GuardCheck.evaluate(task, "1L * left * right == 0", true).ok());
+    }
+
+    @Test void aPassingV1PatchMustStillSurviveTheIndependentOverflowGrid() {
+        var task = RepairTask.find("page-range");
+        var checked = RepairRunner.run(task, 101,
+                r -> RepairRunner.Proposal.scripted("start >= 0 && count >= 0 && start + count <= size && size - start >= 0"),
+                true, () -> false, e -> {});
+        assertTrue(checked.last().ok());
+        assertFalse(checked.accepted());
+        assertFalse(checked.audit().passed());
+        assertTrue(checked.audit().failures() > 0);
+        assertEquals(3375, checked.audit().checked());
     }
 
     @Test void emptyClaimsAndPublicOnlySuccessAreRejected() {

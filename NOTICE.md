@@ -1,8 +1,10 @@
 # Provenance and independent implementation
 
-You Agent CLI was independently designed and implemented for this repository.
-Its names, package structure, interfaces, configuration, fixtures,
-documentation, prompts, tests, and visual assets were created for this project.
+The Java runtime, application interface and evaluation harness are implemented here.
+Eight reduced behavioral cases draw on documented public faults in Defects4J.
+The source mapping and limits are in [the repair experiment](docs/repair-eval.md).
+Model-generated expressions are retained as evaluation evidence. No upstream worktrees,
+upstream test suites or model weights are bundled.
 
 The repository does not incorporate source code, prompts, tests,
 documentation, images, paid tutorial materials, company code, company data, or

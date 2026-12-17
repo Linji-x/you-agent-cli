@@ -25,6 +25,30 @@ public final class RepairCampaign {
     public record Report(String protocol, String datasetSha256, JsonNode model, String startedUtc,
                          String jdk, List<Pair> results, Totals totals) {}
 
+    public record Finding(String task, int seed, String arm, BoundaryOracle audit) {}
+    public record Audit(String reportSha256, List<Finding> findings) {}
+
+    public static Audit audit(Path reportFile) throws IOException {
+        replay(reportFile);
+        var bytes = Files.readAllBytes(reportFile);
+        var report = JSON.readValue(bytes, Report.class);
+        List<Finding> results = new ArrayList<>();
+        for (Pair pair : report.results()) {
+            var a = pair.binary();
+            if (a.first() != null && a.first().ok()) {
+                results.add(new Finding(a.task(), a.seed(), "first",
+                        BoundaryOracle.check(RepairTask.find(a.task()), a.generations().get(0).expression())));
+            }
+            for (var result : List.of(a, pair.counterexample())) {
+                if (!result.accepted()) continue;
+                var expression = result.attempts().get(result.attempts().size() - 1).proposal().expression();
+                results.add(new Finding(result.task(), result.seed(), result.feedback(),
+                        BoundaryOracle.check(RepairTask.find(result.task()), expression)));
+            }
+        }
+        return new Audit(sha256(bytes), List.copyOf(results));
+    }
+
     private RepairCampaign() {}
 
     public static String sha256(byte[] bytes) {
@@ -43,7 +67,7 @@ public final class RepairCampaign {
 
     private static RepairRunner.Result run(RepairTask task, int seed, RepairRunner.Model model,
                                            boolean detailed) throws IOException {
-        var result = RepairRunner.run(task, seed, model, detailed, () -> false, event -> {});
+        var result = RepairRunner.run(task, seed, model, detailed, () -> false, event -> {}, false);
         if (result.exit() == AgentResult.ExitReason.CLIENT_ERROR || result.generations().isEmpty())
             throw new IOException("Incomplete inference on " + task.id() + " seed " + seed + ". No score published.");
         return result;
@@ -126,7 +150,7 @@ public final class RepairCampaign {
     private static void replayRow(RepairTask task, int seed, RepairRunner.Result expected, boolean detailed) throws IOException {
         var proposals = expected.generations().iterator();
         var actual = run(task, seed, r -> proposals.next(), detailed);
-        if (proposals.hasNext() || !expected.task().equals(task.id()) || seed != expected.seed()
+        if (proposals.hasNext() || expected.audit() != null || !expected.task().equals(task.id()) || seed != expected.seed()
                 || !expected.feedback().equals(actual.feedback()) || expected.exit() != actual.exit()
                 || !expected.attempts().equals(actual.attempts()) || !expected.initial().equals(actual.initial())
                 || !java.util.Objects.equals(expected.first(), actual.first())

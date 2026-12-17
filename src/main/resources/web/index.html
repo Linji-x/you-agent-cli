@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<title>You Agent · Java 修复工作台</title>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="/"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10"/><path d="M8 8l9 10 9-10M17 18v9M7 19l5 6M27 19l-5 6"/></svg> You Agent</a>
+    <span class="divider"></span><span class="sub">Java 修复工作台</span>
+    <span class="live" id="connection">正在连接</span>
+    <a class="source" href="https://github.com/Linji-x/you-agent-cli" target="_blank" rel="noreferrer">GitHub ↗</a>
+  </div>
+</header>
+<main>
+  <aside>
+    <section class="panel controls">
+      <h2>新建任务</h2>
+      <label for="mode">运行方式</label>
+      <select id="mode">
+        <option value="DEMO">脚本演示 · 反例纠错</option>
+        <option value="OVERFIT">脚本演示 · 公开测试漏判</option>
+        <option value="CLAIM">脚本演示 · 空口报完成</option>
+      </select>
+      <label for="task">Java 方法</label>
+      <select id="task"></select>
+      <div id="seeds"><label for="seed">采样种子</label><select id="seed"></select></div>
+      <p id="guide" class="note"></p>
+      <button id="start" class="primary" disabled><span>▷</span> 运行任务</button>
+      <button id="retry" hidden>重发同一请求</button>
+      <div id="notice" role="alert" hidden></div>
+    </section>
+    <section class="panel list">
+      <div class="section-title"><h2>最近运行</h2><button class="icon" id="refresh" aria-label="刷新最近运行">↻</button></div>
+      <div id="recent"></div>
+    </section>
+  </aside>
+  <article>
+    <div class="eyebrow"><span id="origin">JAVA 17</span><span id="source"></span></div>
+    <div class="headline">
+      <h1 id="title">正在读取修复任务</h1>
+      <span class="badge" id="status" aria-live="polite"></span>
+    </div>
+    <div class="runbar"><span id="info"></span><button id="cancel" hidden>取消任务</button></div>
+    <section class="panel diff">
+      <div class="filehead"><span class="file"><b>{ }</b> CandidateGuard.java</span><span class="tiny" id="change"></span></div>
+      <div class="code" id="code"></div>
+      <details id="contract"><summary>查看方法约定与公开用例</summary><p id="description"></p><div id="tests"></div></details>
+    </section>
+    <div id="metrics" class="panel"></div>
+    <section class="panel trace">
+      <div id="tabs" class="section-title">
+        <div><button class="tab active" id="attemptTab">修复过程</button><button class="tab" id="eventTab">事件流</button></div>
+        <span class="tiny" id="traceNote"></span>
+      </div>
+      <div id="steps"></div>
+      <div id="events" hidden></div>
+    </section>
+    <p class="foot" id="foot"></p>
+  </article>
+</main>
+</body>
+</html>

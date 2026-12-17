@@ -8,12 +8,12 @@ authoritative.
 
 | Component | Version | License |
 |---|---:|---|
-| Jackson core, annotations, databind, jsr310 | 2.18.9 | Apache License 2.0 |
+| Jackson core, annotations, databind, jsr310 | 2.18.11 | Apache License 2.0 |
 | OkHttp | 4.12.0 | Apache License 2.0 |
 | Okio | Maven-resolved transitive version | Apache License 2.0 |
 | Kotlin standard library (OkHttp transitive dependency) | Maven-resolved transitive version | Apache License 2.0 |
 | JavaParser Core | 3.26.2 | Apache License 2.0 or LGPL 3.0; this project uses it under Apache 2.0 |
-| Xerial SQLite JDBC | 3.46.1.0 | Apache License 2.0 |
+| Xerial SQLite JDBC | 3.55.0.0 | Apache License 2.0 |
 | SLF4J API/NOP | 1.7.36 | MIT License |
 
 ## Test-only dependencies
